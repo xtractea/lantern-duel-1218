@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Tide Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: #f5ead2; overflow: hidden;
+    background:
+      radial-gradient(900px 420px at 78% -8%, rgba(255,214,140,.35), transparent 60%),
+      radial-gradient(700px 500px at 12% 110%, rgba(56,189,248,.22), transparent 60%),
+      linear-gradient(180deg, #0a1230 0%, #12204d 42%, #0b2a44 72%, #071c30 100%);
+  }
+  #sea { position: fixed; inset: auto 0 0 0; height: 26vh; pointer-events: none;
+    background: repeating-linear-gradient(178deg, rgba(125,211,252,.10) 0 2px, transparent 2px 14px);
+    mask-image: linear-gradient(180deg, transparent, black 40%); }
+  #moon { position: fixed; top: 14px; right: 330px; width: 52px; height: 52px; border-radius: 50%; z-index: 0;
+    background: radial-gradient(circle at 38% 34%, #fff8dd, #f3d98b 70%); box-shadow: 0 0 46px 14px rgba(255,220,150,.4); }
+  .lantern-dot { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+    background: radial-gradient(circle, rgba(255,233,176,.8), rgba(255,170,60,.0) 70%); animation: bob 5s ease-in-out infinite; }
+  body.still * { animation: none !important; transition: none !important; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+  #app { position: relative; z-index: 2; height: 100vh; display: flex; flex-direction: column;
+    justify-content: space-between; padding: 10px 18px 8px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  h1.logo { font-size: 26px; letter-spacing: 3px; color: #ffe2a0; text-shadow: 0 0 18px rgba(255,180,70,.8); }
+  h1.logo span { color: #7dd3fc; }
+  #roundBadge { font-size: 15px; background: rgba(8,20,44,.75); border: 1px solid #d9a441;
+    padding: 5px 14px; border-radius: 999px; color: #ffe2a0; }
+  .keeper { display: flex; align-items: center; gap: 14px; padding: 4px 6px; }
+  .portrait { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 34px;
+    border: 3px solid #d9a441; background: radial-gradient(circle at 35% 30%, #2b3f7d, #101c40);
+    box-shadow: 0 0 22px rgba(255,190,80,.45); flex: none; }
+  .keeper.rival .portrait { border-color: #c084fc; box-shadow: 0 0 22px rgba(192,132,252,.5); }
+  .keeper.targetable .portrait { cursor: pointer; animation: pulse 0.9s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.12); box-shadow: 0 0 34px rgba(255,90,90,.95); } }
+  .keeper .who { font-size: 19px; font-weight: bold; letter-spacing: 1px; }
+  .hpbar { width: 240px; height: 16px; border-radius: 8px; background: rgba(0,0,0,.55);
+    border: 1px solid rgba(255,226,160,.6); overflow: hidden; margin-top: 3px; }
+  .hpfill { height: 100%; background: linear-gradient(90deg, #f97316, #facc15); transition: width .5s ease; }
+  .keeper.rival .hpfill { background: linear-gradient(90deg, #a855f7, #ec4899); }
+  .hpnum { font-size: 22px; font-weight: bold; color: #ffe2a0; min-width: 86px; }
+  .oil { font-size: 19px; letter-spacing: 2px; color: #fbbf24; }
+  .deckcount { font-size: 14px; color: #a8c4e8; }
+  #intent { margin-left: auto; font-style: italic; color: #d8b4fe; font-size: 15px; max-width: 420px; text-align: right; }
+  .lanes { display: flex; justify-content: center; gap: 26px; padding: 2px 0; }
+  .slot { width: 148px; height: 118px; border-radius: 14px; border: 2px dashed rgba(160,195,240,.35);
+    background: rgba(10,24,54,.45); display: grid; place-items: center; position: relative; }
+  .slot .lane-name { position: absolute; bottom: 4px; font-size: 11px; letter-spacing: 2px; color: rgba(168,196,232,.7); }
+  .slot.drop-ok { border-color: #facc15; background: rgba(250,204,21,.14); cursor: pointer; }
+  .unit { width: 132px; height: 108px; border-radius: 12px; padding: 6px 8px; position: relative; cursor: pointer;
+    border: 2px solid var(--hue); color: #fff8e7;
+    background: linear-gradient(165deg, var(--deep), #0d1836 78%);
+    box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.4);
+    transition: transform .18s ease, box-shadow .18s ease; animation: land .35s ease; }
+  @keyframes land { from { transform: translateY(-26px) scale(.8); opacity: 0; } }
+  .unit .art { font-size: 36px; text-align: center; line-height: 1.05; margin-top: 13px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.6)); }
+  .unit .uname { font-size: 13.5px; font-weight: bold; text-align: center; white-space: nowrap; overflow: hidden; }
+  .unit .stats { position: absolute; bottom: 5px; left: 7px; right: 7px; display: flex; justify-content: space-between; }
+  .badge { font-size: 16px; font-weight: bold; min-width: 44px; height: 32px; padding: 0 5px; border-radius: 999px;
+    display: grid; place-items: center; border: 2px solid rgba(255,255,255,.75); white-space: nowrap; }
+  .badge.atk { background: radial-gradient(circle at 35% 30%, #fca5a5, #b91c1c); }
+  .badge.hp { background: radial-gradient(circle at 35% 30%, #86efac, #15803d); }
+  .badge.hp.hurt { background: radial-gradient(circle at 35% 30%, #fde68a, #b45309); }
+  .unit .elem { position: absolute; top: 5px; left: 7px; font-size: 16px; color: var(--hue); }
+  .unit .kw { position: absolute; top: 5px; right: 7px; font-size: 11px; letter-spacing: 1px;
+    background: rgba(0,0,0,.5); padding: 2px 6px; border-radius: 6px; color: #ffe2a0; }
+  .unit.ready { box-shadow: 0 0 0 2px #facc15, 0 0 26px rgba(250,204,21,.75); }
+  .unit.ready:hover { transform: translateY(-5px); }
+  .unit.selected { transform: translateY(-9px) scale(1.06); box-shadow: 0 0 0 3px #fff, 0 0 34px rgba(255,255,255,.8); }
+  .unit.targetable { animation: pulse .9s ease-in-out infinite; }
+  .unit.spent { filter: saturate(.45) brightness(.8); }
+  #midbar { display: flex; align-items: center; gap: 16px; justify-content: center; padding: 4px 0; }
+  #banner { font-size: 17px; font-style: italic; color: #ffe9b8; min-height: 22px; text-align: center;
+    text-shadow: 0 2px 8px rgba(0,0,0,.8); flex: 1; }
+  button { font-family: inherit; cursor: pointer; border-radius: 12px; border: 2px solid #d9a441;
+    background: linear-gradient(180deg, #8a5a16, #5f3d0c); color: #fff3d6; font-weight: bold;
+    padding: 10px 22px; font-size: 17px; letter-spacing: 1px; box-shadow: 0 5px 14px rgba(0,0,0,.5); }
+  button:hover:not(:disabled) { filter: brightness(1.2); transform: translateY(-1px); }
+  button:disabled { opacity: .45; cursor: default; }
+  #hand { display: flex; justify-content: center; gap: 12px; min-height: 196px; align-items: flex-end; padding-top: 2px; }
+  .card { width: 138px; height: 192px; border-radius: 14px; padding: 7px 9px; position: relative; flex: none;
+    border: 2.5px solid var(--hue); color: #fff8e7; cursor: pointer;
+    background: linear-gradient(170deg, var(--deep) 0%, #101d42 62%, #0a1430 100%);
+    box-shadow: 0 12px 24px rgba(0,0,0,.6); transition: transform .16s ease, box-shadow .16s ease;
+    animation: deal .4s ease backwards; }
+  @keyframes deal { from { transform: translateY(46px) rotate(4deg); opacity: 0; } }
+  .card:hover { transform: translateY(-16px) scale(1.05); z-index: 5; }
+  .card.selected { transform: translateY(-24px) scale(1.09); box-shadow: 0 0 0 3px #fff, 0 18px 34px rgba(0,0,0,.7); z-index: 6; }
+  .card.unaffordable { filter: saturate(.35) brightness(.72); }
+  .card .cost { position: absolute; top: -11px; left: -11px; width: 38px; height: 38px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fde68a, #d97706); border: 2.5px solid #fff3d6;
+    display: grid; place-items: center; font-size: 21px; font-weight: bold; color: #451a03; z-index: 2; }
+  .card .cname { font-size: 14.5px; font-weight: bold; text-align: center; min-height: 34px; padding: 0 2px; }
+  .card .art { font-size: 52px; text-align: center; line-height: 1.12;
+    background: radial-gradient(circle at 50% 62%, rgba(255,226,160,.35), transparent 68%); border-radius: 10px; }
+  .card .elemline { text-align: center; font-size: 12.5px; letter-spacing: 1.5px; color: var(--hue); font-weight: bold; }
+  .card .ctext { font-size: 11.5px; text-align: center; color: #dbeafe; line-height: 1.3; margin-top: 2px; }
+  .card .stats { position: absolute; bottom: 6px; left: 8px; right: 8px; display: flex; justify-content: space-between; }
+  .card .key { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); font-size: 11px; color: rgba(219,234,254,.65); }
+  .shake { animation: shake .35s ease; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .floater { position: fixed; z-index: 30; font-size: 30px; font-weight: bold; pointer-events: none;
+    text-shadow: 0 2px 6px rgba(0,0,0,.9); animation: floatUp 1.1s ease-out forwards; }
+  @keyframes floatUp { to { transform: translateY(-64px); opacity: 0; } }
+  .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+    background: radial-gradient(ellipse at 50% 38%, rgba(20,34,84,.55), rgba(4,10,28,.9)); }
+  .panel { text-align: center; max-width: 860px; padding: 34px 48px; border-radius: 24px;
+    background: linear-gradient(175deg, rgba(24,40,92,.94), rgba(9,18,44,.96));
+    border: 2px solid #d9a441; box-shadow: 0 30px 80px rgba(0,0,0,.75), 0 0 60px rgba(255,190,80,.25); }
+  .panel h2 { font-size: 56px; letter-spacing: 4px; color: #ffe2a0; text-shadow: 0 0 30px rgba(255,180,70,.85); }
+  .panel h2 .tide { color: #7dd3fc; text-shadow: 0 0 30px rgba(56,189,248,.85); }
+  .panel .sub { font-size: 18px; font-style: italic; color: #c7d8f5; margin: 8px 0 16px; }
+  .rules { display: flex; gap: 14px; justify-content: center; margin: 14px 0; }
+  .rule { flex: 1; background: rgba(8,20,48,.8); border: 1px solid rgba(217,164,65,.55);
+    border-radius: 14px; padding: 12px 10px; font-size: 14.5px; line-height: 1.45; color: #e8eefc; }
+  .rule b { color: #ffe2a0; display: block; font-size: 16px; margin-bottom: 4px; }
+  .cycle { font-size: 17px; letter-spacing: 1px; margin: 6px 0 14px; }
+  .bigbtn { font-size: 23px; padding: 14px 44px; border-radius: 16px; margin: 6px; }
+  .diffbtn[aria-pressed="true"] { background: linear-gradient(180deg, #d97706, #92400e); box-shadow: 0 0 24px rgba(250,204,21,.7); }
+  .hidden { display: none !important; }
+  #log { position: fixed; left: 16px; top: 44%; z-index: 3; font-size: 13px; color: rgba(199,216,245,.85);
+    line-height: 1.5; max-width: 300px; text-shadow: 0 1px 4px rgba(0,0,0,.9); pointer-events: none; }
+  #hint { position: fixed; right: 16px; top: 50%; z-index: 3; font-size: 13px; color: rgba(199,216,245,.8);
+    text-align: right; line-height: 1.5; max-width: 300px; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="sea"></div><div id="moon"></div>
+<div id="app">
+  <header>
+    <h1 class="logo">🏮 LANTERN <span>TIDE</span> DUEL</h1>
+    <div id="roundBadge">Round 1</div>
+  </header>
+  <section class="keeper rival" id="rivalKeeper"></section>
+  <section class="lanes" id="rivalLanes"></section>
+  <div id="midbar">
+    <div id="banner">Light your lanterns. Snuff hers.</div>
+    <button id="endTurnBtn">End Turn ⏎</button>
+  </div>
+  <section class="lanes" id="playerLanes"></section>
+  <section class="keeper" id="playerKeeper"></section>
+  <section id="hand"></section>
+</div>
+<div id="log"></div>
+<div id="hint">Click a card, then a glowing lane · Click a ready lantern, then a target<br>Keys 1–7 pick a card · Space ends turn · R restarts</div>
+
+<div class="overlay" id="titleScreen">
+  <div class="panel">
+    <div style="font-size:64px">🏮🌊🏮</div>
+    <h2>LANTERN <span class="tide">TIDE</span> DUEL</h2>
+    <p class="sub">Two keepers. One harbour. Whoever's light still burns at dawn wins.</p>
+    <div class="rules">
+      <div class="rule"><b>🛢️ Spend oil</b>Your oil grows each round. Play creatures into 3 lanes and cast spells from your hand.</div>
+      <div class="rule"><b>⚔️ Strike</b>Ready lanterns (gold ring) attack enemy creatures or Keeper Nyx herself. Guards must be struck first.</div>
+      <div class="rule"><b>💛 Snuff her out</b>Bring Nyx's light to 0 before she does the same to yours — the storm lends her a deeper heart. Swift strikes at once; the rest wake next round.</div>
+    </div>
+    <p class="cycle"><span style="color:#ff6b4a">▲ Ember</span> melts <span style="color:#4ade80">◆ Gale</span> erodes <span style="color:#fbbf24">■ Stone</span> dams <span style="color:#38bdf8">● Tide</span> douses <span style="color:#ff6b4a">▲ Ember</span> — countering deals <b>+2</b>, and two same-element lanterns side by side resonate for <b>+1</b> ✨</p>
+    <div>
+      <button class="diffbtn" id="diffCalm" aria-pressed="false">🌙 Calm Night</button>
+      <button class="diffbtn" id="diffStorm" aria-pressed="true">⛈️ Storm Night</button>
+    </div>
+    <button class="bigbtn" id="startBtn">Light the Lanterns ▶</button>
+    <p class="sub" style="font-size:14px">Mouse or keys 1–7 + Space · Nyx telegraphs her intent above her lanes</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="panel">
+    <div id="endArt" style="font-size:76px">🎆</div>
+    <h2 id="endTitle">DAWN IS YOURS</h2>
+    <p class="sub" id="endText"></p>
+    <p class="cycle" id="endStats"></p>
+    <button class="bigbtn" id="againBtn">Duel Again ↻</button>
+  </div>
+</div>
+
+<script type="module">
+  import { boot } from './src/render.js';
+  boot();
+</script>
+</body>
+</html>
